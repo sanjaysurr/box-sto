@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Board Stock Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        * { font-family: 'Inter', sans-serif; }
+
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+
+        .gradient-bg {
+            background: linear-gradient(135deg, #1e3c72 0%, #4facfe 50%, #00f2fe 100%);
+        }
+
+        .hover-scale { transition: transform 0.2s ease-in-out; }
+        .hover-scale:hover { transform: scale(1.02); }
+
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .stock-in { color: #10b981; }
+        .stock-out { color: #ef4444; }
+
+        .table-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+        .table-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        .table-scrollbar::-webkit-scrollbar-thumb { background: #888; border-radius: 10px; }
+        .table-scrollbar::-webkit-scrollbar-thumb:hover { background: #555; }
+
+        .type-btn.active {
+            background: white;
+            color: #0284c7;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen">
+    <header class="glass-effect shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <a href="index.html" class="text-sm text-sky-600 hover:text-sky-800 mb-2 inline-flex items-center gap-1">
+                        <i class="fas fa-arrow-left"></i> Back to Home
+                    </a>
+                    <h1 class="text-3xl font-bold text-gray-800 flex items-center gap-3">
+                        <i class="fas fa-th-large text-sky-600"></i>
+                        Board Stock Management System
+                    </h1>
+                    <p class="text-gray-600 mt-1">Track boards received from companies and used for box production</p>
+                </div>
+                <div class="flex gap-3 flex-wrap items-center">
+                    <div id="syncStatus"></div>
+                    <button onclick="exportToCSV()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg transition-colors">
+                        <i class="fas fa-download mr-2"></i>Export CSV
+                    </button>
+                    <button onclick="clearAllData()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition-colors">
+                        <i class="fas fa-trash mr-2"></i>Clear All
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <!-- Flow explanation -->
+        <div class="glass-effect rounded-xl p-4 mb-8 flex flex-wrap items-center justify-center gap-4 text-sm text-gray-700">
+            <span class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-green-100 text-green-700 flex items-center justify-center font-bold">IN</span> Received from big company</span>
+            <i class="fas fa-arrow-right text-sky-400"></i>
+            <span class="flex items-center gap-2"><i class="fas fa-industry text-sky-600"></i> Your factory (box manufacturing)</span>
+            <i class="fas fa-arrow-right text-sky-400"></i>
+            <span class="flex items-center gap-2"><span class="w-8 h-8 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold">OUT</span> Taken for production</span>
+            <i class="fas fa-arrow-right text-sky-400"></i>
+            <span class="flex items-center gap-2"><i class="fas fa-box text-sky-600"></i> Finished boxes</span>
+        </div>
+
+        <section class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="glass-effect rounded-xl p-6 hover-scale">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-600 text-sm">Supplier Companies</p>
+                        <p class="text-2xl font-bold text-gray-800" id="totalCompanies">0</p>
+                    </div>
+                    <i class="fas fa-building text-3xl text-sky-500"></i>
+                </div>
+            </div>
+            <div class="glass-effect rounded-xl p-6 hover-scale">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-600 text-sm">Received (IN)</p>
+                        <p class="text-2xl font-bold stock-in" id="totalReceived">0</p>
+                        <p class="text-xs text-gray-500">from companies</p>
+                    </div>
+                    <i class="fas fa-truck-loading text-3xl text-green-500"></i>
+                </div>
+            </div>
+            <div class="glass-effect rounded-xl p-6 hover-scale">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-600 text-sm">Production (OUT)</p>
+                        <p class="text-2xl font-bold stock-out" id="totalProduction">0</p>
+                        <p class="text-xs text-gray-500">used for boxes</p>
+                    </div>
+                    <i class="fas fa-cogs text-3xl text-red-500"></i>
+                </div>
+            </div>
+            <div class="glass-effect rounded-xl p-6 hover-scale">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-600 text-sm">Boards in Stock</p>
+                        <p class="text-2xl font-bold text-sky-600" id="currentStock">0</p>
+                        <p class="text-xs text-gray-500">ready to use</p>
+                    </div>
+                    <i class="fas fa-layer-group text-3xl text-sky-500"></i>
+                </div>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <section class="lg:col-span-1">
+                <div class="glass-effect rounded-xl p-6 fade-in">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                        <i class="fas fa-plus-circle text-sky-600"></i>
+                        Add Board Entry
+                    </h2>
+                    <p class="text-sm text-gray-500 mb-6">Record material from suppliers or usage on the production floor</p>
+
+                    <form id="boardForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Company Name (Supplier)</label>
+                            <input type="text" id="companyName" required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                                placeholder="e.g., ITC, JK Paper, Big Corp">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Board Type</label>
+                            <select id="boardType" required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500">
+                                <option value="">Select type</option>
+                                <option value="Duplex Board">Duplex Board</option>
+                                <option value="Kraft Board">Kraft Board</option>
+                                <option value="Corrugated Sheet">Corrugated Sheet</option>
+                                <option value="Grey Board">Grey Board</option>
+                                <option value="White Back Duplex">White Back Duplex</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Board Size / Specification</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="boardSize" required
+                                    class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                                    placeholder="e.g., 23x36 inch, 250 GSM">
+                                <select id="commonSizes"
+                                    class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 text-sm">
+                                    <option value="">Common</option>
+                                    <option value="23x36 inch">23x36 inch</option>
+                                    <option value="25x36 inch">25x36 inch</option>
+                                    <option value="31x43 inch">31x43 inch</option>
+                                    <option value="36x48 inch">36x48 inch</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Entry Type</label>
+                            <div class="flex gap-2 p-1 bg-gray-100 rounded-lg">
+                                <button type="button" id="btnIn" onclick="setStockType('IN')"
+                                    class="type-btn active flex-1 py-2.5 rounded-md font-semibold text-xs sm:text-sm transition-all leading-tight">
+                                    <i class="fas fa-truck mr-1"></i>IN — Received
+                                </button>
+                                <button type="button" id="btnOut" onclick="setStockType('OUT')"
+                                    class="type-btn flex-1 py-2.5 rounded-md font-semibold text-xs sm:text-sm text-gray-600 transition-all leading-tight">
+                                    <i class="fas fa-industry mr-1"></i>OUT — Production
+                                </button>
+                            </div>
+                            <input type="hidden" id="stockType" value="IN">
+                        </div>
+
+                        <div id="productionNoteWrap" class="hidden">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Production Note (optional)</label>
+                            <input type="text" id="productionNote"
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                                placeholder="e.g., Batch for Amazon boxes, Order #102">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Quantity (Sheets / Boards)</label>
+                            <input type="number" id="quantity" required min="1"
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                                placeholder="Number of sheets">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Date</label>
+                            <input type="date" id="date" required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-transparent">
+                        </div>
+
+                        <p class="text-xs text-gray-500 bg-sky-50 p-3 rounded-lg border border-sky-100">
+                            <i class="fas fa-calculator text-sky-500 mr-1"></i>
+                            <strong>Available stock</strong> = Received (IN) − Used for production (OUT), per company &amp; board spec
+                        </p>
+
+                        <button type="submit"
+                            class="w-full bg-sky-600 hover:bg-sky-700 text-white font-semibold py-3 rounded-lg transition-colors">
+                            <i class="fas fa-save mr-2"></i>Submit Entry
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <section class="lg:col-span-2 space-y-8">
+                <div class="glass-effect rounded-xl p-6 fade-in">
+                    <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                        <h2 class="text-xl font-semibold text-gray-800 flex items-center gap-2">
+                            <i class="fas fa-warehouse text-sky-600"></i>
+                            Current Board Stock
+                        </h2>
+                        <div class="flex gap-2 flex-wrap">
+                            <select id="filterCompany" class="px-3 py-1 border border-gray-300 rounded-lg text-sm">
+                                <option value="">All Companies</option>
+                            </select>
+                            <select id="filterType" class="px-3 py-1 border border-gray-300 rounded-lg text-sm">
+                                <option value="">All Board Types</option>
+                            </select>
+                            <select id="filterSize" class="px-3 py-1 border border-gray-300 rounded-lg text-sm">
+                                <option value="">All Sizes</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto table-scrollbar">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="border-b-2 border-gray-200">
+                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Company</th>
+                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Board Type</th>
+                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Size / Spec</th>
+                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Received</th>
+                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Production</th>
+                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Available</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryTableBody"></tbody>
+                        </table>
+                        <div id="noSummaryMessage" class="text-center py-8 text-gray-500 hidden">
+                            <i class="fas fa-th text-4xl mb-3 text-sky-300"></i>
+                            <p>No board stock yet. Record your first receipt from a company!</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-effect rounded-xl p-6 fade-in">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-6 flex items-center gap-2">
+                        <i class="fas fa-history text-sky-600"></i>
+                        Receipt &amp; Production History
+                    </h2>
+
+                    <div class="overflow-x-auto table-scrollbar">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="border-b-2 border-gray-200">
+                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Company</th>
+                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Type</th>
+                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Size</th>
+                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Entry</th>
+                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Qty</th>
+                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Running Stock</th>
+                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Note</th>
+                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Date</th>
+                                    <th class="text-center py-3 px-3 font-semibold text-gray-700"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTableBody"></tbody>
+                        </table>
+                        <div id="noHistoryMessage" class="text-center py-8 text-gray-500 hidden">
+                            <p>No transactions recorded.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="toast" class="fixed bottom-4 right-4 transform translate-x-full transition-transform duration-300 z-50">
+        <div class="bg-white rounded-lg shadow-xl p-4 flex items-center gap-3 min-w-[300px]">
+            <div id="toastIcon"></div>
+            <p id="toastMessage" class="font-medium text-gray-800"></p>
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            subscribeStock,
+            saveEntry,
+            deleteEntryById,
+            clearAllStock,
+            migrateLocalStorageIfNeeded,
+            setSyncStatus
+        } from './js/stock-service.js';
+
+        const MODULE = 'board';
+        const LOCAL_KEY = 'boardStockData';
+        const SAMPLE_DATA = [
+            { id: 1, companyName: 'ITC Paperboards', boardType: 'Duplex Board', boardSize: '23x36 inch', type: 'IN', quantity: 500, note: '', date: '2026-04-08' },
+            { id: 2, companyName: 'ITC Paperboards', boardType: 'Duplex Board', boardSize: '23x36 inch', type: 'OUT', quantity: 120, note: 'Amazon box order batch', date: '2026-04-10' },
+            { id: 3, companyName: 'JK Paper Ltd', boardType: 'Kraft Board', boardSize: '31x43 inch', type: 'IN', quantity: 300, note: '', date: '2026-04-11' }
+        ];
+
+        let stockData = [];
+        let isReady = false;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initFirebase();
+            document.getElementById('boardForm').addEventListener('submit', handleSubmit);
+            document.getElementById('commonSizes').addEventListener('change', (e) => {
+                if (e.target.value) document.getElementById('boardSize').value = e.target.value;
+            });
+            ['filterCompany', 'filterType', 'filterSize'].forEach(id => {
+                document.getElementById(id).addEventListener('change', renderAll);
+            });
+        });
+
+        async function initFirebase() {
+            setSyncStatus('syncStatus', 'loading', 'Connecting to Firebase...');
+            try {
+                await migrateLocalStorageIfNeeded(MODULE, LOCAL_KEY, SAMPLE_DATA);
+                subscribeStock(
+                    MODULE,
+                    (items) => {
+                        stockData = items;
+                        if (!isReady) { isReady = true; setTodayDate(); }
+                        updateFilters();
+                        renderAll();
+                        updateSummary();
+                        setSyncStatus('syncStatus', 'connected', 'Synced with Firebase');
+                    },
+                    () => setSyncStatus('syncStatus', 'error', 'Connection failed')
+                );
+            } catch (e) {
+                setSyncStatus('syncStatus', 'error', 'Could not connect');
+                showToast('Firebase: ' + e.message, 'error');
+            }
+        }
+
+        window.setStockType = setStockType;
+        window.deleteEntry = deleteEntry;
+        window.clearAllData = clearAllData;
+        window.exportToCSV = exportToCSV;
+
+        function setTodayDate() {
+            document.getElementById('date').value = new Date().toISOString().split('T')[0];
+        }
+
+        function setStockType(type) {
+            document.getElementById('stockType').value = type;
+            document.getElementById('btnIn').classList.toggle('active', type === 'IN');
+            document.getElementById('btnOut').classList.toggle('active', type === 'OUT');
+            document.getElementById('btnIn').classList.toggle('text-gray-600', type !== 'IN');
+            document.getElementById('btnOut').classList.toggle('text-gray-600', type !== 'OUT');
+            document.getElementById('productionNoteWrap').classList.toggle('hidden', type !== 'OUT');
+        }
+
+        function groupKey(item) {
+            return `${item.companyName}|${item.boardType}|${item.boardSize}`;
+        }
+
+        function getFilteredEntries() {
+            const company = document.getElementById('filterCompany').value;
+            const boardType = document.getElementById('filterType').value;
+            const boardSize = document.getElementById('filterSize').value;
+            return stockData.filter(item =>
+                (!company || item.companyName === company) &&
+                (!boardType || item.boardType === boardType) &&
+                (!boardSize || item.boardSize === boardSize)
+            );
+        }
+
+        function buildSummary(entries) {
+            const groups = {};
+            entries.forEach(item => {
+                const key = groupKey(item);
+                if (!groups[key]) {
+                    groups[key] = {
+                        companyName: item.companyName,
+                        boardType: item.boardType,
+                        boardSize: item.boardSize,
+                        received: 0,
+                        production: 0
+                    };
+                }
+                if (item.type === 'IN') groups[key].received += item.quantity;
+                else groups[key].production += item.quantity;
+            });
+
+            return Object.values(groups).map(g => ({
+                ...g,
+                available: g.received - g.production
+            })).filter(g => g.received > 0 || g.production > 0);
+        }
+
+        function runningTotalForEntry(entry) {
+            const key = groupKey(entry);
+            let total = 0;
+            for (const item of stockData) {
+                if (groupKey(item) !== key) continue;
+                if (item.type === 'IN') total += item.quantity;
+                else total -= item.quantity;
+                if (item.id === entry.id) break;
+            }
+            return total;
+        }
+
+        async function handleSubmit(e) {
+            e.preventDefault();
+            if (!isReady) { showToast('Still connecting to Firebase...', 'error'); return; }
+
+            const type = document.getElementById('stockType').value;
+            const quantity = parseInt(document.getElementById('quantity').value, 10);
+            const companyName = document.getElementById('companyName').value.trim();
+            const boardType = document.getElementById('boardType').value;
+            const boardSize = document.getElementById('boardSize').value.trim();
+            const note = document.getElementById('productionNote').value.trim();
+
+            if (type === 'OUT') {
+                const summary = buildSummary(stockData.filter(item =>
+                    item.companyName === companyName &&
+                    item.boardType === boardType &&
+                    item.boardSize === boardSize
+                ));
+                const available = summary[0] ? summary[0].available : 0;
+                if (quantity > available) {
+                    showToast(`Only ${available} sheet(s) available for this board!`, 'error');
+                    return;
+                }
+            }
+
+            const entry = {
+                id: Date.now(),
+                companyName,
+                boardType,
+                boardSize,
+                type,
+                quantity,
+                note: type === 'OUT' ? note : '',
+                date: document.getElementById('date').value
+            };
+
+            try {
+                await saveEntry(MODULE, entry);
+                document.getElementById('boardForm').reset();
+                setStockType('IN');
+                setTodayDate();
+                showToast(type === 'IN' ? 'Board receipt recorded from company!' : 'Production usage recorded!', 'success');
+            } catch (err) {
+                showToast('Save failed: ' + err.message, 'error');
+            }
+        }
+
+        function updateFilters() {
+            const companies = [...new Set(stockData.map(i => i.companyName))];
+            const types = [...new Set(stockData.map(i => i.boardType))];
+            const sizes = [...new Set(stockData.map(i => i.boardSize))];
+
+            const setOptions = (elId, placeholder, values) => {
+                const el = document.getElementById(elId);
+                const cur = el.value;
+                el.innerHTML = `<option value="">${placeholder}</option>`;
+                values.forEach(v => { el.innerHTML += `<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`; });
+                el.value = cur;
+            };
+
+            setOptions('filterCompany', 'All Companies', companies);
+            setOptions('filterType', 'All Board Types', types);
+            setOptions('filterSize', 'All Sizes', sizes);
+        }
+
+        function renderSummaryTable() {
+            const tbody = document.getElementById('summaryTableBody');
+            const noMsg = document.getElementById('noSummaryMessage');
+            const summary = buildSummary(getFilteredEntries());
+
+            if (summary.length === 0) {
+                tbody.innerHTML = '';
+                noMsg.classList.remove('hidden');
+                return;
+            }
+            noMsg.classList.add('hidden');
+
+            tbody.innerHTML = summary.map(row => `
+                <tr class="border-b hover:bg-sky-50/50 transition-colors ${row.available <= 0 ? 'opacity-60' : ''}">
+                    <td class="py-3 px-3 font-medium text-gray-800">${escapeHtml(row.companyName)}</td>
+                    <td class="py-3 px-3"><span class="bg-sky-100 text-sky-800 px-2 py-1 rounded text-xs">${escapeHtml(row.boardType)}</span></td>
+                    <td class="py-3 px-3 text-gray-700">${escapeHtml(row.boardSize)}</td>
+                    <td class="py-3 px-3 text-center stock-in font-semibold">${row.received}</td>
+                    <td class="py-3 px-3 text-center stock-out font-semibold">${row.production}</td>
+                    <td class="py-3 px-3 text-center font-bold ${row.available > 0 ? 'text-sky-600' : 'text-gray-400'}">${row.available}</td>
+                </tr>
+            `).join('');
+        }
+
+        function entryLabel(type) {
+            return type === 'IN'
+                ? '<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-xs font-semibold"><i class="fas fa-truck mr-1"></i>Received</span>'
+                : '<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-xs font-semibold"><i class="fas fa-industry mr-1"></i>Production</span>';
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('historyTableBody');
+            const noMsg = document.getElementById('noHistoryMessage');
+            const entries = [...getFilteredEntries()].sort((a, b) => new Date(b.date) - new Date(a.date) || b.id - a.id);
+
+            if (entries.length === 0) {
+                tbody.innerHTML = '';
+                noMsg.classList.remove('hidden');
+                return;
+            }
+            noMsg.classList.add('hidden');
+
+            tbody.innerHTML = entries.map(item => {
+                const running = runningTotalForEntry(item);
+                const qtyClass = item.type === 'IN' ? 'stock-in' : 'stock-out';
+
+                return `
+                    <tr class="border-b hover:bg-gray-50 transition-colors">
+                        <td class="py-3 px-3">${escapeHtml(item.companyName)}</td>
+                        <td class="py-3 px-3 text-gray-700">${escapeHtml(item.boardType)}</td>
+                        <td class="py-3 px-3">${escapeHtml(item.boardSize)}</td>
+                        <td class="py-3 px-3 text-center">${entryLabel(item.type)}</td>
+                        <td class="py-3 px-3 text-center font-semibold ${qtyClass}">${item.quantity}</td>
+                        <td class="py-3 px-3 text-center font-bold text-sky-600">${running}</td>
+                        <td class="py-3 px-3 text-gray-500 text-xs max-w-[140px] truncate" title="${escapeAttr(item.note || '')}">${escapeHtml(item.note || '—')}</td>
+                        <td class="py-3 px-3 text-gray-600">${formatDate(item.date)}</td>
+                        <td class="py-3 px-3 text-center">
+                            <button onclick="deleteEntry(${item.id})" class="text-red-500 hover:text-red-700">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            renderSummaryTable();
+            renderHistoryTable();
+        }
+
+        function updateSummary() {
+            const totalIn = stockData.filter(i => i.type === 'IN').reduce((s, i) => s + i.quantity, 0);
+            const totalOut = stockData.filter(i => i.type === 'OUT').reduce((s, i) => s + i.quantity, 0);
+
+            document.getElementById('totalCompanies').textContent =
+                [...new Set(stockData.map(i => i.companyName))].length;
+            document.getElementById('totalReceived').textContent = totalIn;
+            document.getElementById('totalProduction').textContent = totalOut;
+            document.getElementById('currentStock').textContent = totalIn - totalOut;
+        }
+
+        async function deleteEntry(id) {
+            if (!confirm('Delete this board entry?')) return;
+            try {
+                await deleteEntryById(MODULE, id);
+                showToast('Entry deleted.', 'success');
+            } catch (err) {
+                showToast('Delete failed: ' + err.message, 'error');
+            }
+        }
+
+        async function clearAllData() {
+            if (!confirm('Delete all board records from Firebase? This cannot be undone.')) return;
+            try {
+                await clearAllStock(MODULE);
+                showToast('All data cleared.', 'success');
+            } catch (err) {
+                showToast('Clear failed: ' + err.message, 'error');
+            }
+        }
+
+        function exportToCSV() {
+            if (stockData.length === 0) {
+                showToast('No data to export!', 'error');
+                return;
+            }
+            const headers = ['Company', 'Board Type', 'Size', 'Entry Type', 'Quantity', 'Note', 'Running Stock', 'Date'];
+            const rows = [...stockData]
+                .sort((a, b) => new Date(a.date) - new Date(b.date) || a.id - b.id)
+                .map(i => [
+                    csvCell(i.companyName),
+                    csvCell(i.boardType),
+                    csvCell(i.boardSize),
+                    i.type === 'IN' ? 'Received from Company' : 'Used for Production',
+                    i.quantity,
+                    csvCell(i.note || ''),
+                    runningTotalForEntry(i),
+                    i.date
+                ].join(','));
+            const csv = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `board_stock_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(a.href);
+            showToast('Exported successfully!', 'success');
+        }
+
+        function csvCell(str) {
+            const s = String(str);
+            return s.includes(',') || s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s;
+        }
+
+        function formatDate(d) {
+            return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function escapeAttr(str) {
+            return String(str).replace(/"/g, '&quot;');
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            document.getElementById('toastIcon').innerHTML = type === 'success'
+                ? '<i class="fas fa-check-circle text-green-500 text-xl"></i>'
+                : '<i class="fas fa-exclamation-circle text-red-500 text-xl"></i>';
+            toast.classList.remove('translate-x-full');
+            setTimeout(() => toast.classList.add('translate-x-full'), 3000);
+        }
+    </script>
+</body>
+</html>
