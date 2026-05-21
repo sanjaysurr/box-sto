@@ -341,19 +341,23 @@
                 await migrateLocalStorageIfNeeded(MODULE, LOCAL_KEY, SAMPLE_DATA);
                 subscribeStock(
                     MODULE,
-                    (items) => {
+                    (items, meta) => {
                         stockData = items;
                         if (!isReady) { isReady = true; setTodayDate(); }
                         updateFilters();
                         renderAll();
                         updateSummary();
-                        setSyncStatus('syncStatus', 'connected', 'Synced with Firebase');
+                        if (meta?.source === 'firebase') {
+                            setSyncStatus('syncStatus', 'connected', 'Synced with Firebase');
+                        } else if (meta?.source === 'local') {
+                            setSyncStatus('syncStatus', 'offline', 'Offline — update Firebase Rules');
+                        }
                     },
-                    () => setSyncStatus('syncStatus', 'error', 'Connection failed')
+                    (_, helpMsg) => setSyncStatus('syncStatus', 'error', helpMsg || 'Connection failed')
                 );
             } catch (e) {
                 setSyncStatus('syncStatus', 'error', 'Could not connect');
-                showToast('Firebase: ' + e.message, 'error');
+                showToast(e.message, 'error');
             }
         }
 

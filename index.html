@@ -88,6 +88,16 @@
                     </div>
                     <div id="firebaseStatus"></div>
                 </div>
+                <div id="firebaseHelp" class="hidden mt-4 p-4 bg-red-500/20 border border-red-300/40 rounded-xl text-sm text-white">
+                    <p class="font-semibold"><i class="fas fa-exclamation-triangle mr-2"></i>Firebase not writable — fix in Console</p>
+                    <p id="firebaseHelpText" class="mt-2 text-white/90 text-xs leading-relaxed"></p>
+                    <ol class="mt-3 text-xs text-white/80 list-decimal list-inside space-y-1">
+                        <li>Open <a class="underline font-medium" href="https://console.firebase.google.com/project/stock-19041/database/stock-19041-default-rtdb/rules" target="_blank" rel="noopener">Firebase Rules</a></li>
+                        <li>Paste rules from <code class="bg-white/20 px-1 rounded">database.rules.json</code></li>
+                        <li>Click <strong>Publish</strong></li>
+                        <li>Reload this page (use <code class="bg-white/20 px-1 rounded">npx serve</code>, not file://)</li>
+                    </ol>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
                     <div class="bg-white/15 rounded-xl p-4 text-center">
                         <p class="text-white/70 text-xs uppercase tracking-wide">Board in stock</p>
@@ -150,7 +160,7 @@
     </main>
 
     <script type="module">
-        import { subscribeStock, setSyncStatus } from './js/stock-service.js';
+        import { subscribeStock, setSyncStatus, testFirebaseConnection } from './js/stock-service.js';
 
         function calcNet(items) {
             let net = 0;
@@ -163,32 +173,59 @@
 
         let boardItems = [], reelItems = [], boxItems = [];
         const streamsReady = new Set();
+        let anyFirebase = false;
+        let anyOffline = false;
 
         function updateDashboard() {
             document.getElementById('dashBoard').textContent = calcNet(boardItems);
             document.getElementById('dashReel').textContent = calcNet(reelItems);
             document.getElementById('dashBox').textContent = calcNet(boxItems);
             if (streamsReady.size === 3) {
-                setSyncStatus('firebaseStatus', 'connected', 'Live from Firebase');
+                if (anyFirebase && !anyOffline) {
+                    setSyncStatus('firebaseStatus', 'connected', 'Live from Firebase');
+                    document.getElementById('firebaseHelp')?.classList.add('hidden');
+                } else if (anyOffline) {
+                    setSyncStatus('firebaseStatus', 'offline', 'Rules blocked — using local data');
+                    showFirebaseHelp();
+                }
             }
         }
 
-        function onStream(key, items) {
+        function onStream(key, items, meta) {
             streamsReady.add(key);
+            if (meta?.source === 'firebase') anyFirebase = true;
+            if (meta?.source === 'local') anyOffline = true;
             if (key === 'board') boardItems = items;
             if (key === 'reel') reelItems = items;
             if (key === 'box') boxItems = items;
             updateDashboard();
         }
 
+        function showFirebaseHelp() {
+            const el = document.getElementById('firebaseHelp');
+            if (el) el.classList.remove('hidden');
+        }
+
         setSyncStatus('firebaseStatus', 'loading', 'Connecting...');
 
-        subscribeStock('board', (items) => onStream('board', items), onErr);
-        subscribeStock('reel', (items) => onStream('reel', items), onErr);
-        subscribeStock('box', (items) => onStream('box', items), onErr);
+        testFirebaseConnection().then((r) => {
+            if (!r.ok) {
+                setSyncStatus('firebaseStatus', 'error', 'Permission denied');
+                showFirebaseHelp();
+                document.getElementById('firebaseHelpText').textContent = r.message;
+            }
+        });
 
-        function onErr() {
-            setSyncStatus('firebaseStatus', 'error', 'Firebase offline');
+        subscribeStock('board', (items, meta) => onStream('board', items, meta), (_, msg) => {
+            setSyncStatus('firebaseStatus', 'error', msg?.slice(0, 60) || 'Error');
+            showFirebaseHelp();
+        });
+        subscribeStock('reel', (items, meta) => onStream('reel', items, meta), onErr);
+        subscribeStock('box', (items, meta) => onStream('box', items, meta), onErr);
+
+        function onErr(_, msg) {
+            document.getElementById('firebaseHelpText').textContent = msg || 'Check Firebase Rules';
+            showFirebaseHelp();
         }
     </script>
 </body>
