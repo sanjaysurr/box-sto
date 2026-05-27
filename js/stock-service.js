@@ -193,3 +193,57 @@ export function setSyncStatus(elementId, state, message) {
     };
     el.innerHTML = `<i class="fas ${icons[state] || icons.loading}"></i><span>${message}</span>`;
 }
+
+const BOARD_QUALITIES_PATH = 'stock/boardMeta/qualities';
+const BOARD_QUALITIES_LOCAL = 'boardQualityList';
+
+export async function loadBoardQualities() {
+    let fromCloud = [];
+    try {
+        const snap = await get(ref(db, BOARD_QUALITIES_PATH));
+        const val = snap.val();
+        if (Array.isArray(val)) fromCloud = val;
+        else if (val && typeof val === 'object') fromCloud = Object.values(val);
+    } catch (_) { /* use local */ }
+
+    let fromLocal = [];
+    try {
+        const raw = localStorage.getItem(BOARD_QUALITIES_LOCAL);
+        if (raw) fromLocal = JSON.parse(raw);
+    } catch (_) { /* ignore */ }
+
+    const merged = [...new Set([...fromCloud, ...fromLocal].map((q) => String(q).trim()).filter(Boolean))];
+    merged.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    return merged;
+}
+
+export async function saveBoardQuality(quality) {
+    const q = String(quality || '').trim();
+    if (!q) return;
+
+    const list = await loadBoardQualities();
+    if (list.some((x) => x.toLowerCase() === q.toLowerCase())) return;
+
+    const updated = [...list, q];
+    localStorage.setItem(BOARD_QUALITIES_LOCAL, JSON.stringify(updated));
+
+    try {
+        await set(ref(db, BOARD_QUALITIES_PATH), updated);
+    } catch (err) {
+        if (!isPermissionError(err)) throw err;
+    }
+}
+
+export function subscribeBoardQualities(onData) {
+    const dbRef = ref(db, BOARD_QUALITIES_PATH);
+    return onValue(
+        dbRef,
+        async () => {
+            const list = await loadBoardQualities();
+            onData(list);
+        },
+        async () => {
+            onData(await loadBoardQualities());
+        }
+    );
+}

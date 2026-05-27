@@ -44,6 +44,43 @@
             color: #0284c7;
             box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         }
+
+        .autocomplete-list {
+            position: absolute;
+            z-index: 20;
+            left: 0;
+            right: 0;
+            top: 100%;
+            margin-top: 4px;
+            max-height: 180px;
+            overflow-y: auto;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .autocomplete-list li {
+            padding: 0.5rem 0.75rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+        }
+
+        .autocomplete-list li:hover,
+        .autocomplete-list li.active {
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .autocomplete-list.hidden {
+            display: none !important;
+            pointer-events: none;
+        }
+
+        .entry-type-row {
+            position: relative;
+            z-index: 50;
+        }
     </style>
 </head>
 <body class="gradient-bg min-h-screen">
@@ -159,11 +196,11 @@
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Board Size / Specification</label>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Board Size</label>
                             <div class="flex gap-2">
                                 <input type="text" id="boardSize" required
                                     class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-transparent"
-                                    placeholder="e.g., 23x36 inch, 250 GSM">
+                                    placeholder="e.g., 23x36 inch">
                                 <select id="commonSizes"
                                     class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 text-sm">
                                     <option value="">Common</option>
@@ -175,19 +212,59 @@
                             </div>
                         </div>
 
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Ply</label>
+                                <select id="ply" required
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500">
+                                    <option value="">Select ply</option>
+                                    <option value="3 Ply">3 Ply</option>
+                                    <option value="5 Ply">5 Ply</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">GSM</label>
+                                <input type="number" id="gsm" required min="1" step="1"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                                    placeholder="e.g., 250">
+                            </div>
+                        </div>
+
                         <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Shade</label>
+                            <select id="shade" required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500">
+                                <option value="">Select shade</option>
+                                <option value="NATURAL">NATURAL</option>
+                                <option value="GAYATHRI SAKTHI">GAYATHRI SAKTHI</option>
+                                <option value="WEST ROCK PAPER">WEST ROCK PAPER</option>
+                                <option value="WHITE">WHITE</option>
+                                <option value="AKSHARA PINK">AKSHARA PINK</option>
+                            </select>
+                        </div>
+
+                        <div class="entry-type-row">
                             <label class="block text-sm font-medium text-gray-700 mb-2">Entry Type</label>
                             <div class="flex gap-2 p-1 bg-gray-100 rounded-lg">
-                                <button type="button" id="btnIn" onclick="setStockType('IN')"
+                                <button type="button" id="btnIn" data-stock-type="IN"
                                     class="type-btn active flex-1 py-2.5 rounded-md font-semibold text-xs sm:text-sm transition-all leading-tight">
                                     <i class="fas fa-truck mr-1"></i>IN — Received
                                 </button>
-                                <button type="button" id="btnOut" onclick="setStockType('OUT')"
+                                <button type="button" id="btnOut" data-stock-type="OUT"
                                     class="type-btn flex-1 py-2.5 rounded-md font-semibold text-xs sm:text-sm text-gray-600 transition-all leading-tight">
                                     <i class="fas fa-industry mr-1"></i>OUT — Production
                                 </button>
                             </div>
                             <input type="hidden" id="stockType" value="IN">
+                        </div>
+
+                        <div class="relative z-10">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Quality</label>
+                            <input type="text" id="quality" required autocomplete="off"
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                                placeholder="Type quality — suggestions appear automatically">
+                            <ul id="qualitySuggestions" class="autocomplete-list hidden"></ul>
+                            <p class="text-xs text-gray-400 mt-1">Saved qualities sync to Firebase for quick pick next time</p>
                         </div>
 
                         <div id="productionNoteWrap" class="hidden">
@@ -212,7 +289,7 @@
 
                         <p class="text-xs text-gray-500 bg-sky-50 p-3 rounded-lg border border-sky-100">
                             <i class="fas fa-calculator text-sky-500 mr-1"></i>
-                            <strong>Available stock</strong> = Received (IN) − Used for production (OUT), per company &amp; board spec
+                            <strong>Available stock</strong> = Received (IN) − Production (OUT), per company, size, ply, GSM, shade &amp; quality
                         </p>
 
                         <button type="submit"
@@ -240,6 +317,12 @@
                             <select id="filterSize" class="px-3 py-1 border border-gray-300 rounded-lg text-sm">
                                 <option value="">All Sizes</option>
                             </select>
+                            <select id="filterShade" class="px-3 py-1 border border-gray-300 rounded-lg text-sm">
+                                <option value="">All Shades</option>
+                            </select>
+                            <select id="filterPly" class="px-3 py-1 border border-gray-300 rounded-lg text-sm">
+                                <option value="">All Ply</option>
+                            </select>
                         </div>
                     </div>
 
@@ -247,12 +330,16 @@
                         <table class="w-full text-sm">
                             <thead>
                                 <tr class="border-b-2 border-gray-200">
-                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Company</th>
-                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Board Type</th>
-                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Size / Spec</th>
-                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Received</th>
-                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Production</th>
-                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Available</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Company</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Type</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Size</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">Ply</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">GSM</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Shade</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Quality</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">IN</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">OUT</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">Stock</th>
                                 </tr>
                             </thead>
                             <tbody id="summaryTableBody"></tbody>
@@ -274,15 +361,19 @@
                         <table class="w-full text-sm">
                             <thead>
                                 <tr class="border-b-2 border-gray-200">
-                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Company</th>
-                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Type</th>
-                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Size</th>
-                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Entry</th>
-                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Qty</th>
-                                    <th class="text-center py-3 px-3 font-semibold text-gray-700">Running Stock</th>
-                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Note</th>
-                                    <th class="text-left py-3 px-3 font-semibold text-gray-700">Date</th>
-                                    <th class="text-center py-3 px-3 font-semibold text-gray-700"></th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Company</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Type</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Size</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">Ply</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">GSM</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Shade</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Quality</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">Entry</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">Qty</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700">Stock</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Note</th>
+                                    <th class="text-left py-3 px-2 font-semibold text-gray-700">Date</th>
+                                    <th class="text-center py-3 px-2 font-semibold text-gray-700"></th>
                                 </tr>
                             </thead>
                             <tbody id="historyTableBody"></tbody>
@@ -310,30 +401,140 @@
             deleteEntryById,
             clearAllStock,
             migrateLocalStorageIfNeeded,
-            setSyncStatus
+            setSyncStatus,
+            loadBoardQualities,
+            saveBoardQuality,
+            subscribeBoardQualities
         } from './js/stock-service.js';
 
         const MODULE = 'board';
         const LOCAL_KEY = 'boardStockData';
         const SAMPLE_DATA = [
-            { id: 1, companyName: 'ITC Paperboards', boardType: 'Duplex Board', boardSize: '23x36 inch', type: 'IN', quantity: 500, note: '', date: '2026-04-08' },
-            { id: 2, companyName: 'ITC Paperboards', boardType: 'Duplex Board', boardSize: '23x36 inch', type: 'OUT', quantity: 120, note: 'Amazon box order batch', date: '2026-04-10' },
-            { id: 3, companyName: 'JK Paper Ltd', boardType: 'Kraft Board', boardSize: '31x43 inch', type: 'IN', quantity: 300, note: '', date: '2026-04-11' }
+            { id: 1, companyName: 'ITC Paperboards', boardType: 'Duplex Board', boardSize: '23x36 inch', ply: '3 Ply', gsm: 250, shade: 'NATURAL', quality: 'Premium A', type: 'IN', quantity: 500, note: '', date: '2026-04-08' },
+            { id: 2, companyName: 'ITC Paperboards', boardType: 'Duplex Board', boardSize: '23x36 inch', ply: '3 Ply', gsm: 250, shade: 'NATURAL', quality: 'Premium A', type: 'OUT', quantity: 120, note: 'Amazon box order batch', date: '2026-04-10' },
+            { id: 3, companyName: 'JK Paper Ltd', boardType: 'Kraft Board', boardSize: '31x43 inch', ply: '5 Ply', gsm: 300, shade: 'WHITE', quality: 'Export Grade', type: 'IN', quantity: 300, note: '', date: '2026-04-11' }
         ];
 
         let stockData = [];
+        let qualityOptions = [];
         let isReady = false;
+        let qualityActiveIndex = -1;
 
         document.addEventListener('DOMContentLoaded', () => {
             initFirebase();
+            setupQualityAutocomplete();
+            setupEntryTypeButtons();
             document.getElementById('boardForm').addEventListener('submit', handleSubmit);
             document.getElementById('commonSizes').addEventListener('change', (e) => {
                 if (e.target.value) document.getElementById('boardSize').value = e.target.value;
             });
-            ['filterCompany', 'filterType', 'filterSize'].forEach(id => {
+            ['filterCompany', 'filterType', 'filterSize', 'filterShade', 'filterPly'].forEach(id => {
                 document.getElementById(id).addEventListener('change', renderAll);
             });
         });
+
+        function setupEntryTypeButtons() {
+            document.getElementById('btnIn').addEventListener('click', () => setStockType('IN'));
+            document.getElementById('btnOut').addEventListener('click', () => setStockType('OUT'));
+            setStockType('IN');
+        }
+
+        function setupQualityAutocomplete() {
+            const input = document.getElementById('quality');
+            const list = document.getElementById('qualitySuggestions');
+
+            loadBoardQualities().then((q) => { qualityOptions = q; });
+
+            subscribeBoardQualities((q) => {
+                qualityOptions = q;
+                mergeQualitiesFromStock();
+            });
+
+            input.addEventListener('input', () => showQualitySuggestions(input.value));
+            input.addEventListener('focus', () => showQualitySuggestions(input.value));
+            input.addEventListener('keydown', (e) => {
+                const items = list.querySelectorAll('li');
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    qualityActiveIndex = Math.min(qualityActiveIndex + 1, items.length - 1);
+                    highlightQualityItem(items);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    qualityActiveIndex = Math.max(qualityActiveIndex - 1, 0);
+                    highlightQualityItem(items);
+                } else if (e.key === 'Enter' && qualityActiveIndex >= 0 && items[qualityActiveIndex]) {
+                    e.preventDefault();
+                    input.value = items[qualityActiveIndex].textContent;
+                    hideQualitySuggestions();
+                } else if (e.key === 'Escape') {
+                    hideQualitySuggestions();
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!input.contains(e.target) && !list.contains(e.target)) hideQualitySuggestions();
+            });
+        }
+
+        function mergeQualitiesFromStock() {
+            stockData.forEach((item) => {
+                if (item.quality) {
+                    const q = String(item.quality).trim();
+                    if (q && !qualityOptions.some((x) => x.toLowerCase() === q.toLowerCase())) {
+                        qualityOptions.push(q);
+                    }
+                }
+            });
+            qualityOptions.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+        }
+
+        function showQualitySuggestions(text) {
+            const list = document.getElementById('qualitySuggestions');
+            const term = String(text || '').trim().toLowerCase();
+            mergeQualitiesFromStock();
+
+            const matches = term
+                ? qualityOptions.filter((q) => q.toLowerCase().startsWith(term) || q.toLowerCase().includes(term))
+                : qualityOptions;
+
+            if (matches.length === 0) {
+                hideQualitySuggestions();
+                return;
+            }
+
+            qualityActiveIndex = -1;
+            list.innerHTML = matches.slice(0, 12).map((q) =>
+                `<li role="option">${escapeHtml(q)}</li>`
+            ).join('');
+            list.classList.remove('hidden');
+
+            list.querySelectorAll('li').forEach((li) => {
+                li.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    document.getElementById('quality').value = li.textContent;
+                    hideQualitySuggestions();
+                });
+            });
+        }
+
+        function highlightQualityItem(items) {
+            items.forEach((li, i) => li.classList.toggle('active', i === qualityActiveIndex));
+        }
+
+        function hideQualitySuggestions() {
+            document.getElementById('qualitySuggestions').classList.add('hidden');
+            qualityActiveIndex = -1;
+        }
+
+        function normalizeBoardItem(item) {
+            return {
+                ...item,
+                ply: item.ply || '',
+                gsm: item.gsm != null && item.gsm !== '' ? Number(item.gsm) : '',
+                shade: item.shade || '',
+                quality: item.quality || ''
+            };
+        }
 
         async function initFirebase() {
             setSyncStatus('syncStatus', 'loading', 'Connecting to Firebase...');
@@ -342,7 +543,8 @@
                 subscribeStock(
                     MODULE,
                     (items, meta) => {
-                        stockData = items;
+                        stockData = items.map(normalizeBoardItem);
+                        mergeQualitiesFromStock();
                         if (!isReady) { isReady = true; setTodayDate(); }
                         updateFilters();
                         renderAll();
@@ -361,7 +563,6 @@
             }
         }
 
-        window.setStockType = setStockType;
         window.deleteEntry = deleteEntry;
         window.clearAllData = clearAllData;
         window.exportToCSV = exportToCSV;
@@ -371,26 +572,50 @@
         }
 
         function setStockType(type) {
+            hideQualitySuggestions();
             document.getElementById('stockType').value = type;
-            document.getElementById('btnIn').classList.toggle('active', type === 'IN');
-            document.getElementById('btnOut').classList.toggle('active', type === 'OUT');
-            document.getElementById('btnIn').classList.toggle('text-gray-600', type !== 'IN');
-            document.getElementById('btnOut').classList.toggle('text-gray-600', type !== 'OUT');
+
+            const btnIn = document.getElementById('btnIn');
+            const btnOut = document.getElementById('btnOut');
+
+            btnIn.classList.remove('active', 'text-gray-600');
+            btnOut.classList.remove('active', 'text-gray-600');
+
+            if (type === 'IN') {
+                btnIn.classList.add('active');
+                btnOut.classList.add('text-gray-600');
+            } else {
+                btnOut.classList.add('active');
+                btnIn.classList.add('text-gray-600');
+            }
+
             document.getElementById('productionNoteWrap').classList.toggle('hidden', type !== 'OUT');
         }
 
         function groupKey(item) {
-            return `${item.companyName}|${item.boardType}|${item.boardSize}`;
+            return [
+                item.companyName,
+                item.boardType,
+                item.boardSize,
+                item.ply,
+                item.gsm,
+                item.shade,
+                item.quality
+            ].join('|');
         }
 
         function getFilteredEntries() {
             const company = document.getElementById('filterCompany').value;
             const boardType = document.getElementById('filterType').value;
             const boardSize = document.getElementById('filterSize').value;
+            const shade = document.getElementById('filterShade').value;
+            const ply = document.getElementById('filterPly').value;
             return stockData.filter(item =>
                 (!company || item.companyName === company) &&
                 (!boardType || item.boardType === boardType) &&
-                (!boardSize || item.boardSize === boardSize)
+                (!boardSize || item.boardSize === boardSize) &&
+                (!shade || item.shade === shade) &&
+                (!ply || item.ply === ply)
             );
         }
 
@@ -403,6 +628,10 @@
                         companyName: item.companyName,
                         boardType: item.boardType,
                         boardSize: item.boardSize,
+                        ply: item.ply,
+                        gsm: item.gsm,
+                        shade: item.shade,
+                        quality: item.quality,
                         received: 0,
                         production: 0
                     };
@@ -438,17 +667,19 @@
             const companyName = document.getElementById('companyName').value.trim();
             const boardType = document.getElementById('boardType').value;
             const boardSize = document.getElementById('boardSize').value.trim();
+            const ply = document.getElementById('ply').value;
+            const gsm = parseInt(document.getElementById('gsm').value, 10);
+            const shade = document.getElementById('shade').value;
+            const quality = document.getElementById('quality').value.trim();
             const note = document.getElementById('productionNote').value.trim();
 
+            const draft = { companyName, boardType, boardSize, ply, gsm, shade, quality };
+
             if (type === 'OUT') {
-                const summary = buildSummary(stockData.filter(item =>
-                    item.companyName === companyName &&
-                    item.boardType === boardType &&
-                    item.boardSize === boardSize
-                ));
+                const summary = buildSummary(stockData.filter(item => groupKey(item) === groupKey(draft)));
                 const available = summary[0] ? summary[0].available : 0;
                 if (quantity > available) {
-                    showToast(`Only ${available} sheet(s) available for this board!`, 'error');
+                    showToast(`Only ${available} sheet(s) available for this board spec!`, 'error');
                     return;
                 }
             }
@@ -458,6 +689,10 @@
                 companyName,
                 boardType,
                 boardSize,
+                ply,
+                gsm,
+                shade,
+                quality,
                 type,
                 quantity,
                 note: type === 'OUT' ? note : '',
@@ -465,7 +700,9 @@
             };
 
             try {
+                await saveBoardQuality(quality);
                 await saveEntry(MODULE, entry);
+                hideQualitySuggestions();
                 document.getElementById('boardForm').reset();
                 setStockType('IN');
                 setTodayDate();
@@ -479,6 +716,8 @@
             const companies = [...new Set(stockData.map(i => i.companyName))];
             const types = [...new Set(stockData.map(i => i.boardType))];
             const sizes = [...new Set(stockData.map(i => i.boardSize))];
+            const shades = [...new Set(stockData.map(i => i.shade).filter(Boolean))];
+            const plies = [...new Set(stockData.map(i => i.ply).filter(Boolean))];
 
             const setOptions = (elId, placeholder, values) => {
                 const el = document.getElementById(elId);
@@ -491,6 +730,8 @@
             setOptions('filterCompany', 'All Companies', companies);
             setOptions('filterType', 'All Board Types', types);
             setOptions('filterSize', 'All Sizes', sizes);
+            setOptions('filterShade', 'All Shades', shades);
+            setOptions('filterPly', 'All Ply', plies);
         }
 
         function renderSummaryTable() {
@@ -507,12 +748,16 @@
 
             tbody.innerHTML = summary.map(row => `
                 <tr class="border-b hover:bg-sky-50/50 transition-colors ${row.available <= 0 ? 'opacity-60' : ''}">
-                    <td class="py-3 px-3 font-medium text-gray-800">${escapeHtml(row.companyName)}</td>
-                    <td class="py-3 px-3"><span class="bg-sky-100 text-sky-800 px-2 py-1 rounded text-xs">${escapeHtml(row.boardType)}</span></td>
-                    <td class="py-3 px-3 text-gray-700">${escapeHtml(row.boardSize)}</td>
-                    <td class="py-3 px-3 text-center stock-in font-semibold">${row.received}</td>
-                    <td class="py-3 px-3 text-center stock-out font-semibold">${row.production}</td>
-                    <td class="py-3 px-3 text-center font-bold ${row.available > 0 ? 'text-sky-600' : 'text-gray-400'}">${row.available}</td>
+                    <td class="py-2 px-2 font-medium text-gray-800">${escapeHtml(row.companyName)}</td>
+                    <td class="py-2 px-2"><span class="bg-sky-100 text-sky-800 px-2 py-0.5 rounded text-xs">${escapeHtml(row.boardType)}</span></td>
+                    <td class="py-2 px-2 text-gray-700">${escapeHtml(row.boardSize)}</td>
+                    <td class="py-2 px-2 text-center text-xs">${escapeHtml(row.ply || '—')}</td>
+                    <td class="py-2 px-2 text-center">${row.gsm || '—'}</td>
+                    <td class="py-2 px-2 text-xs">${escapeHtml(row.shade || '—')}</td>
+                    <td class="py-2 px-2 text-xs font-medium">${escapeHtml(row.quality || '—')}</td>
+                    <td class="py-2 px-2 text-center stock-in font-semibold">${row.received}</td>
+                    <td class="py-2 px-2 text-center stock-out font-semibold">${row.production}</td>
+                    <td class="py-2 px-2 text-center font-bold ${row.available > 0 ? 'text-sky-600' : 'text-gray-400'}">${row.available}</td>
                 </tr>
             `).join('');
         }
@@ -541,15 +786,19 @@
 
                 return `
                     <tr class="border-b hover:bg-gray-50 transition-colors">
-                        <td class="py-3 px-3">${escapeHtml(item.companyName)}</td>
-                        <td class="py-3 px-3 text-gray-700">${escapeHtml(item.boardType)}</td>
-                        <td class="py-3 px-3">${escapeHtml(item.boardSize)}</td>
-                        <td class="py-3 px-3 text-center">${entryLabel(item.type)}</td>
-                        <td class="py-3 px-3 text-center font-semibold ${qtyClass}">${item.quantity}</td>
-                        <td class="py-3 px-3 text-center font-bold text-sky-600">${running}</td>
-                        <td class="py-3 px-3 text-gray-500 text-xs max-w-[140px] truncate" title="${escapeAttr(item.note || '')}">${escapeHtml(item.note || '—')}</td>
-                        <td class="py-3 px-3 text-gray-600">${formatDate(item.date)}</td>
-                        <td class="py-3 px-3 text-center">
+                        <td class="py-2 px-2">${escapeHtml(item.companyName)}</td>
+                        <td class="py-2 px-2 text-gray-700 text-xs">${escapeHtml(item.boardType)}</td>
+                        <td class="py-2 px-2 text-xs">${escapeHtml(item.boardSize)}</td>
+                        <td class="py-2 px-2 text-center text-xs">${escapeHtml(item.ply || '—')}</td>
+                        <td class="py-2 px-2 text-center text-xs">${item.gsm || '—'}</td>
+                        <td class="py-2 px-2 text-xs">${escapeHtml(item.shade || '—')}</td>
+                        <td class="py-2 px-2 text-xs font-medium">${escapeHtml(item.quality || '—')}</td>
+                        <td class="py-2 px-2 text-center">${entryLabel(item.type)}</td>
+                        <td class="py-2 px-2 text-center font-semibold ${qtyClass}">${item.quantity}</td>
+                        <td class="py-2 px-2 text-center font-bold text-sky-600">${running}</td>
+                        <td class="py-2 px-2 text-gray-500 text-xs max-w-[100px] truncate" title="${escapeAttr(item.note || '')}">${escapeHtml(item.note || '—')}</td>
+                        <td class="py-2 px-2 text-gray-600 text-xs">${formatDate(item.date)}</td>
+                        <td class="py-2 px-2 text-center">
                             <button onclick="deleteEntry(${item.id})" class="text-red-500 hover:text-red-700">
                                 <i class="fas fa-trash"></i>
                             </button>
@@ -600,13 +849,17 @@
                 showToast('No data to export!', 'error');
                 return;
             }
-            const headers = ['Company', 'Board Type', 'Size', 'Entry Type', 'Quantity', 'Note', 'Running Stock', 'Date'];
+            const headers = ['Company', 'Board Type', 'Size', 'Ply', 'GSM', 'Shade', 'Quality', 'Entry Type', 'Quantity', 'Note', 'Running Stock', 'Date'];
             const rows = [...stockData]
                 .sort((a, b) => new Date(a.date) - new Date(b.date) || a.id - b.id)
                 .map(i => [
                     csvCell(i.companyName),
                     csvCell(i.boardType),
                     csvCell(i.boardSize),
+                    csvCell(i.ply || ''),
+                    i.gsm || '',
+                    csvCell(i.shade || ''),
+                    csvCell(i.quality || ''),
                     i.type === 'IN' ? 'Received from Company' : 'Used for Production',
                     i.quantity,
                     csvCell(i.note || ''),

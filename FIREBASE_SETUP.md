@@ -50,8 +50,10 @@ https://stock-19041-default-rtdb.europe-west1.firebasedatabase.app/stock.json
 ```
 stock/
   box/
-  board/
+  board/          ← entries include ply, gsm, shade, quality
   reel/
+  boardMeta/
+    qualities/    ← autocomplete list for board quality field
 ```
 
 ## Offline mode
